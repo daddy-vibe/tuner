@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>스마트 가야금 튜너</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', sans-serif;
+            touch-action: manipulation;
+        }
+        /* Custom Needle Rotation Animation / Smooth Transition */
+        .needle {
+            transition: left 0.15s ease-out, background-color 0.2s, box-shadow 0.2s, width 0.2s, top 0.2s, bottom 0.2s;
+        }
+        #tuner-card {
+            transition: box-shadow 0.3s ease, outline 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4 select-none">
+
+    <header class="w-full text-center py-4">
+        <h1 class="text-2xl font-bold tracking-tight text-amber-400">🪕 스마트 가야금 튜너</h1>
+        <p class="text-xs text-slate-400 mt-1">산조 가야금 (12현 평조 기준)</p>
+    </header>
+
+    <main class="flex-1 flex flex-col items-center justify-center w-full max-w-md mx-auto space-y-6">
+
+        <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 z-50 flex flex-col items-center justify-center p-6 text-center backdrop-blur-sm">
+            <div class="bg-slate-900 border border-slate-800 p-6 rounded-3xl shadow-2xl max-w-xs w-full space-y-4">
+                <div class="text-4xl">🎵</div>
+                <h2 id="overlay-title" class="text-lg font-bold text-slate-100">마이크 권한 및 시작</h2>
+                <p id="overlay-desc" class="text-xs text-slate-400 leading-relaxed">
+                    스마트폰 마이크를 사용해 가야금 소리를 실시간으로 감지합니다. 아래 버튼을 눌러 시작해주세요.
+                </p>
+                <button id="start-btn" class="w-full py-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-2xl shadow-lg transition active:scale-95 text-base">
+                    튜너 시작하기
+                </button>
+            </div>
+        </div>
+
+        <div id="tuner-card" class="w-full bg-slate-800/60 border border-slate-700/50 rounded-3xl p-6 shadow-xl backdrop-blur-md flex flex-col items-center space-y-6">
+            
+            <!-- Target Note & Frequency Info -->
+            <div class="flex items-baseline space-x-2">
+                <span id="target-note-display" class="text-lg font-medium text-amber-300">줄 선택 안됨 (자동)</span>
+                <span id="target-freq-display" class="text-xs text-slate-400">(- Hz)</span>
+            </div>
+
+            <!-- Detected Note Big View -->
+            <div class="text-center">
+                <div id="detected-note" class="text-6xl font-black text-white tracking-wider drop-shadow-md">--</div>
+                <div id="detected-freq" class="text-sm font-semibold text-slate-400 mt-1">0.0 Hz</div>
+            </div>
+
+            <!-- Cent Meter Graphic -->
+            <div class="w-full space-y-2">
+                <div class="relative w-full h-14 bg-slate-900/90 rounded-2xl overflow-hidden flex items-center border border-slate-700 shadow-inner">
+                    <!-- Target/Safe Zone (±3 cents) -->
+                    <div class="absolute left-1/2 top-0 bottom-0 w-[6%] -translate-x-1/2 bg-emerald-500/20 border-x border-emerald-500/50 z-0"></div>
+                    
+                    <!-- Ticks & Center Marker -->
+                    <div class="absolute inset-x-0 flex justify-between px-4 text-[10px] text-slate-500 font-medium z-10 pointer-events-none">
+                        <span>-50</span>
+                        <span>-25</span>
+                        <span class="text-emerald-400 font-bold bg-slate-900 px-1 rounded z-10">정확도(0)</span>
+                        <span>+25</span>
+                        <span>+50</span>
+                    </div>
+                    <div class="absolute left-1/2 top-0 bottom-0 w-[1px] bg-emerald-400/80 z-10"></div>
+                    
+                    <!-- Dynamic Cent Indicator Needle -->
+                    <div id="cent-needle" class="absolute left-1/2 top-1.5 bottom-1.5 w-2 bg-sky-400 rounded-full needle -translate-x-1/2 shadow-[0_0_12px_rgba(56,189,248,0.8)] z-20"></div>
+                </div>
+                
+                <!-- Cent Numeric & Status Text -->
+                <div class="flex justify-between items-center px-1 text-xs">
+                    <span id="cent-text" class="text-slate-400 font-medium">조율 상태 대기 중...</span>
+                    <span id="cent-value" class="font-bold text-slate-300">0 ¢</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full bg-slate-800/40 border border-slate-700/40 rounded-3xl p-4 space-y-3">
+            <div class="flex justify-between items-center px-1">
+                <span class="text-xs font-bold text-slate-300">줄 선택 (산조 가야금 12현)</span>
+                <button id="auto-mode-btn" class="text-[11px] bg-slate-700 hover:bg-slate-600 px-2.5 py-1 rounded-full text-amber-400 font-medium transition">
+                    자동 모드 켜기
+                </button>
+            </div>
+            
+            <div id="string-grid" class="grid grid-cols-6 gap-2">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="w-full text-center py-2 text-[11px] text-slate-500">
+        모바일 브라우저 환경(HTTPS 환경 권장)에서 원활히 작동합니다.
+    </footer>
+
+    <script>
+        // --- 가야금(산조 12현 평조 기준) 표준 주파수 데이터 (Hz) ---
+        const GAYAGEUM_STRINGS = [
+            { stringNum: 1, name: '1현 (솔)', freq: 196.00, note: 'G3' },
+            { stringNum: 2, name: '2현 (라)', freq: 220.00, note: 'A3' },
+            { stringNum: 3, name: '3현 (도)', freq: 261.63, note: 'C4' },
+            { stringNum: 4, name: '4현 (레)', freq: 293.66, note: 'D4' },
+            { stringNum: 5, name: '5현 (미)', freq: 329.63, note: 'E4' },
+            { stringNum: 6, name: '6현 (솔)', freq: 392.00, note: 'G4' },
+            { stringNum: 7, name: '7현 (라)', freq: 440.00, note: 'A4' },
+            { stringNum: 8, name: '8현 (도)', freq: 523.25, note: 'C5' },
+            { stringNum: 9, name: '9현 (레)', freq: 587.33, note: 'D5' },
+            { stringNum: 10, name: '10현 (미)', freq: 659.25, note: 'E5' },
+            { stringNum: 11, name: '11현 (솔)', freq: 783.99, note: 'G5' },
+            { stringNum: 12, name: '12현 (라)', freq: 880.00, note: 'A5' }
+        ];
+
+        let audioContext = null;
+        let analyser = null;
+        let biquadFilter = null; // 고주파/저주파 노이즈 필터
+        let microphoneStream = null;
+        let isRunning = false;
+        let selectedString = null;
+        let animationFrameId = null;
+
+        // 지속 상태 및 비프음 제어용 변수
+        let perfectTuneStartTime = null;
+        let isPerfectlyTuned = false;
+        let hasBeepedForThisNote = false;
+        let lastDetectedNote = null;
+
+        const startOverlay = document.getElementById('start-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const detectedNoteEl = document.getElementById('detected-note');
+        const detectedFreqEl = document.getElementById('detected-freq');
+        const centNeedleEl = document.getElementById('cent-needle');
+        const centTextEl = document.getElementById('cent-text');
+        const centValueEl = document.getElementById('cent-value');
+        const targetNoteDisplay = document.getElementById('target-note-display');
+        const targetFreqDisplay = document.getElementById('target-freq-display');
+        const autoModeBtn = document.getElementById('auto-mode-btn');
+        const stringGrid = document.getElementById('string-grid');
+
+        // --- 귀여운 닌텐도 스타일 비프음 생성 함수 ---
+        function playCuteBeep() {
+            if (!audioContext || audioContext.state !== 'running') return;
+            const now = audioContext.currentTime;
+
+            const playTone = (freq, startTime, duration) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                
+                osc.connect(gain);
+                gain.connect(audioContext.destination);
+                
+                gain.gain.setValueAtTime(0, startTime);
+                // 팝(Pop) 노이즈 방지를 위해 부드럽게 볼륨 상승/하강 (Envelope)
+                gain.gain.linearRampToValueAtTime(0.2, startTime + 0.03); 
+                gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration); 
+                
+                osc.start(startTime);
+                osc.stop(startTime + duration);
+            };
+
+            // 도(C6) -> 미(E6) 경쾌한 연속 화음 재생
+            playTone(1046.50, now, 0.3);
+            playTone(1318.51, now + 0.08, 0.4);
+        }
+
+        function renderStringButtons() {
+            stringGrid.innerHTML = '';
+            GAYAGEUM_STRINGS.forEach(item => {
+                const btn = document.createElement('button');
+                btn.className = `flex flex-col items-center justify-center p-2 rounded-xl border text-xs transition font-semibold ${
+                    selectedString && selectedString.stringNum === item.stringNum 
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md' 
+                        : 'bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-700'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-[10px] opacity-75">${item.stringNum}현</span>
+                    <span class="text-sm font-bold">${item.name.split(' ')[1].replace(/[()]/g, '')}</span>
+                `;
+                btn.onclick = () => selectString(item);
+                stringGrid.appendChild(btn);
+            });
+        }
+
+        function selectString(item) {
+            selectedString = item;
+            autoModeBtn.classList.remove('bg-amber-500', 'text-slate-950');
+            autoModeBtn.classList.add('bg-slate-700', 'text-amber-400');
+            targetNoteDisplay.textContent = `목표: ${item.name} (${item.note})`;
+            targetFreqDisplay.textContent = `(${item.freq.toFixed(1)} Hz)`;
+            renderStringButtons();
+        }
+
+        autoModeBtn.onclick = () => {
+            selectedString = null;
+            autoModeBtn.classList.remove('bg-slate-700', 'text-amber-400');
+            autoModeBtn.classList.add('bg-amber-500', 'text-slate-950');
+            targetNoteDisplay.textContent = '자동 모드 (모든 악기 호환)';
+            targetFreqDisplay.textContent = '(전체 음역)';
+            renderStringButtons();
+        };
+
+        startBtn.onclick = async () => {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("이 브라우저는 마이크 입력을 지원하지 않습니다.");
+                }
+
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioContext.state === 'suspended') {
+                    await audioContext.resume();
+                }
+
+                microphoneStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        // 스마트폰의 기본 통화용 노이즈 캔슬링을 꺼서 악기의 순수한 파형을 받도록 설정
+                        echoCancellation: false,
+                        noiseSuppression: false, 
+                        autoGainControl: false
+                    },
+                    video: false
+                });
+
+                const source = audioContext.createMediaStreamSource(microphoneStream);
+                
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 4096; // 해상도를 2배로 올려 기타 등 저음역대 정확도 대폭 향상
+                
+                // 필터 적용을 해제하고 원본 파형을 분석(고음역대 왜곡 방지)
+                source.connect(analyser);
+
+                startOverlay.classList.add('hidden');
+                isRunning = true;
+                renderStringButtons();
+                detectPitch();
+
+            } catch (err) {
+                console.error('마이크 접근 오류:', err);
+                overlayTitle.textContent = "마이크 권한 필요";
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.message.includes('Permission dismissed')) {
+                    overlayDesc.innerHTML = `마이크 접근 권한이 거부되었습니다.<br><br><span class="text-amber-400 font-semibold">브라우저 설정 또는 URL 왼쪽 자물쇠 아이콘</span>에서 마이크 권한을 허용으로 바꾸고 다시 시도해주세요.`;
+                } else {
+                    overlayDesc.textContent = `마이크를 시작할 수 없습니다: ${err.message}. HTTPS 접속인지 확인하세요.`;
+                }
+                startBtn.textContent = "다시 시도하기";
+            }
+        };
+
+        // 전 세계 웹 기타 튜너에서 가장 신뢰받는 Autocorrelation(자기상관) 알고리즘
+        function autoCorrelate(buf, sampleRate) {
+            let SIZE = buf.length;
+            let rms = 0;
+
+            for (let i = 0; i < SIZE; i++) {
+                let val = buf[i];
+                rms += val * val;
+            }
+            rms = Math.sqrt(rms / SIZE);
+            if (rms < 0.01) return -1;
+
+            // 노이즈를 걸러내기 위한 제로 크로싱(Zero-crossing) 영역 탐색
+            let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+            for (let i = 0; i < SIZE / 2; i++) {
+                if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+            }
+            for (let i = 1; i < SIZE / 2; i++) {
+                if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+            }
+
+            buf = buf.slice(r1, r2);
+            SIZE = buf.length;
+
+            let c = new Array(SIZE).fill(0);
+            // 스마트폰 최적화: 사람의 귀로 들을 수 있는 기타 베이스음(40Hz)까지만 연산하여 CPU 부하 감소
+            let MAX_SAMPLES = Math.floor(sampleRate / 40); 
+            let maxI = Math.min(SIZE, MAX_SAMPLES);
+            
+            for (let i = 0; i < maxI; i++) {
+                for (let j = 0; j < SIZE - i; j++) {
+                    c[i] += buf[j] * buf[j + i];
+                }
+            }
+
+            let d = 0;
+            while (d < maxI - 1 && c[d] > c[d + 1]) d++;
+            if (d === maxI - 1) return -1;
+            
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < maxI; i++) {
+                if (c[i] > maxval) {
+                    maxval = c[i];
+                    maxpos = i;
+                }
+            }
+            let T0 = maxpos;
+
+            // Parabolic interpolation (부드럽고 정밀한 피치 조정)
+            let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+            let a = (x1 + x3 - 2 * x2) / 2;
+            let b = (x3 - x1) / 2;
+            if (a) T0 = T0 - b / (2 * a);
+
+            return sampleRate / T0;
+        }
+
+        const NOTE_STRINGS_WESTERN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+        function getStandardNote(freq) {
+            const A4 = 440.0;
+            // 440Hz(A4)를 기준으로 몇 반음이 차이나는지 계산
+            let halfSteps = Math.round(12 * Math.log2(freq / A4));
+            let targetFreq = A4 * Math.pow(2, halfSteps / 12);
+            let octave = Math.floor((halfSteps + 57) / 12); // 57은 C0부터 A4까지의 반음 개수
+            let noteIndex = (halfSteps + 57) % 12;
+            if (noteIndex < 0) noteIndex += 12;
+            
+            let noteName = NOTE_STRINGS_WESTERN[noteIndex];
+            
+            // 현재 감지된 음이 가야금의 12현 중 하나와 일치하는지 확인
+            let gayageumMatch = GAYAGEUM_STRINGS.find(s => s.note === (noteName + octave));
+            
+            return {
+                name: noteName,
+                note: noteName + octave,
+                freq: targetFreq,
+                isGayageum: !!gayageumMatch,
+                gayageumStr: gayageumMatch ? `${gayageumMatch.stringNum}현` : ''
+            };
+        }
+
+        function getCentDifference(freq, targetFreq) {
+            return 1200 * Math.log2(freq / targetFreq);
+        }
+
+        const buffer = new Float32Array(4096);
+        function detectPitch() {
+            if (!isRunning) return;
+
+            analyser.getFloatTimeDomainData(buffer);
+            
+            // 볼륨 크기(RMS) 측정
+            let sumSquare = 0;
+            for(let i=0; i<buffer.length; i++) sumSquare += buffer[i]*buffer[i];
+            let rms = Math.sqrt(sumSquare / buffer.length);
+
+            if (rms < 0.01) { // 소리가 너무 작을 때
+                detectedNoteEl.textContent = '--';
+                detectedFreqEl.textContent = '0.0 Hz';
+                perfectTuneStartTime = null; // 정조율 타이머 초기화
+                isPerfectlyTuned = false;
+                updateMeter(0, '소리를 내주세요', 'text-slate-400', 'bg-slate-600', false);
+            } else {
+                // 더 정확한 Autocorrelation 알고리즘 사용
+                let freq = autoCorrelate(buffer, audioContext.sampleRate);
+
+                if (freq !== -1 && !isNaN(freq) && freq > 20 && freq < 2000) {
+                    detectedFreqEl.textContent = `${freq.toFixed(1)} Hz`;
+
+                    let targetItem;
+                    if (selectedString) {
+                        // 수동 모드: 선택된 가야금 줄 고정
+                        targetItem = selectedString;
+                        detectedNoteEl.textContent = targetItem.name.split(' ')[1].replace(/[()]/g, '');
+                    } else {
+                        // 자동 모드: 기타 등 모든 악기 크로매틱 탐색
+                        targetItem = getStandardNote(freq);
+                        if(targetItem.isGayageum) {
+                            // 가야금 음역대에 맞으면 몇 현인지 하이라이트 표시
+                            detectedNoteEl.innerHTML = `${targetItem.name}<span class="text-2xl text-amber-400 ml-2 drop-shadow">${targetItem.gayageumStr}</span>`;
+                        } else {
+                            detectedNoteEl.textContent = targetItem.name;
+                        }
+                        
+                        targetNoteDisplay.textContent = `목표: ${targetItem.note}`;
+                        targetFreqDisplay.textContent = `(${targetItem.freq.toFixed(1)} Hz)`;
+                    }
+
+                    let cent = getCentDifference(freq, targetItem.freq);
+                    let clampedCent = Math.max(-50, Math.min(50, cent));
+
+                    // 현재 감지된 음이 바뀌면 상태 초기화
+                    if (lastDetectedNote !== targetItem.note) {
+                        lastDetectedNote = targetItem.note;
+                        hasBeepedForThisNote = false;
+                        perfectTuneStartTime = null;
+                        isPerfectlyTuned = false;
+                    }
+
+                    // 정조율(±3센트 이내) 지속성 검사
+                    const PERFECT_TOLERANCE = 3;
+                    const HOLD_DURATION_MS = 600; // 0.6초간 유지해야 완벽한 튜닝으로 인정 및 소리 재생
+
+                    if (Math.abs(clampedCent) <= PERFECT_TOLERANCE) {
+                        if (!perfectTuneStartTime) {
+                            perfectTuneStartTime = performance.now();
+                        } else if (performance.now() - perfectTuneStartTime >= HOLD_DURATION_MS) {
+                            if (!hasBeepedForThisNote) {
+                                playCuteBeep();
+                                hasBeepedForThisNote = true;
+                            }
+                            isPerfectlyTuned = true;
+                        }
+                    } else {
+                        perfectTuneStartTime = null;
+                        isPerfectlyTuned = false;
+                        // 음이 오차 범위를 크게 벗어나면 다시 맞췄을 때 소리가 나도록 초기화
+                        if (Math.abs(clampedCent) > 10) {
+                            hasBeepedForThisNote = false;
+                        }
+                    }
+
+                    // 미터기 애니메이션 및 텍스트 업데이트
+                    if (isPerfectlyTuned || Math.abs(clampedCent) <= PERFECT_TOLERANCE) {
+                        updateMeter(clampedCent, '정조율 완료! 완벽합니다 ✨', 'text-emerald-400', 'bg-emerald-400', isPerfectlyTuned);
+                    } else if (clampedCent > 0) {
+                        updateMeter(clampedCent, '음이 높습니다 낮추세요 🔽', 'text-rose-400', 'bg-rose-400', false);
+                    } else {
+                        updateMeter(clampedCent, '음이 낮습니다 올리세요 🔼', 'text-sky-400', 'bg-sky-400', false);
+                    }
+                }
+            }
+
+            animationFrameId = requestAnimationFrame(detectPitch);
+        }
+
+        function updateMeter(cent, message, textColorClass, needleColorClass = 'bg-sky-400', isPerfect = false) {
+            let clampedCent = Math.max(-50, Math.min(50, cent));
+            let percentage = (clampedCent + 50) / 100;
+            
+            centNeedleEl.style.left = `${percentage * 100}%`;
+            
+            // 완벽하게 조율된 상태(isPerfect)일 때 바늘과 튜너 카드에 글로벌 효과 적용
+            const tunerCard = document.getElementById('tuner-card');
+            if (isPerfect) {
+                centNeedleEl.className = `absolute top-1 bottom-1 w-2.5 bg-emerald-400 rounded-full needle -translate-x-1/2 shadow-[0_0_20px_rgba(52,211,153,1)] z-20`;
+                tunerCard.classList.add('ring-2', 'ring-emerald-400/50', 'shadow-[0_0_30px_rgba(52,211,153,0.15)]');
+            } else {
+                centNeedleEl.className = `absolute top-1.5 bottom-1.5 w-2 rounded-full needle -translate-x-1/2 shadow-md ${needleColorClass} z-20`;
+                tunerCard.classList.remove('ring-2', 'ring-emerald-400/50', 'shadow-[0_0_30px_rgba(52,211,153,0.15)]');
+            }
+
+            centTextEl.textContent = message;
+            centTextEl.className = `font-medium transition-colors duration-300 ${textColorClass}`;
+            centValueEl.textContent = `${cent > 0 ? '+' : ''}${Math.round(cent)} ¢`;
+            centValueEl.className = `font-bold transition-colors duration-300 ${textColorClass}`;
+        }
+
+        renderStringButtons();
+    </script>
+</body>
+</html>
