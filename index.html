@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>다단지 가야금 튜너</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter, Noto Sans KR, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans KR"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* 모바일 세로 한 화면 고정 및 터치 반응 최적화 */
+    html, body {
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      background-color: #060911;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    /* 모바일 노치/하단 제스처 바 안전 영역 대응 */
+    .safe-container {
+      padding-top: max(0.625rem, env(safe-area-inset-top));
+      padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+    }
+
+    /* 정음 달성 시 카드 글로우 효과 */
+    @keyframes tunedGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.25), inset 0 1px 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 36px rgba(16, 185, 129, 0.52), inset 0 1px 0 rgba(52, 211, 153, 0.55); }
+    }
+    .tuned-glow {
+      animation: tunedGlow 1.5s infinite ease-in-out;
+    }
+
+    /* 입체감 있는 3D 컨트롤 버튼 공통 스타일 */
+    .btn-3d {
+      position: relative;
+      transition: transform 0.08s ease, box-shadow 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+    }
+
+    /* 3D 다크 메탈릭 버튼 */
+    .btn-3d-dark {
+      background: linear-gradient(180deg, #253047 0%, #151c2c 100%);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 3px 0 #090d16,
+        0 5px 10px rgba(0, 0, 0, 0.45);
+    }
+    .btn-3d-dark:active {
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.4),
+        0 1px 0 #090d16;
+    }
+
+    /* 3D 앰버(골드) 프라이머리 버튼 */
+    .btn-3d-amber {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+      border: 1px solid rgba(254, 243, 199, 0.45);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 3px 0 #92400e,
+        0 5px 14px rgba(245, 158, 11, 0.32);
+    }
+    .btn-3d-amber:active {
+      box-shadow:
+        inset 0 1px 2px rgba(120, 53, 15, 0.45),
+        0 1px 0 #92400e;
+    }
+
+    /* 3D 로즈(마이크 ON) 버튼 */
+    .btn-3d-rose {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      border: 1px solid rgba(255, 228, 230, 0.38);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.38),
+        0 3px 0 #881337,
+        0 5px 14px rgba(244, 63, 94, 0.36);
+    }
+    .btn-3d-rose:active {
+      box-shadow:
+        inset 0 1px 2px rgba(136, 19, 55, 0.45),
+        0 1px 0 #881337;
+    }
+
+    /* 3D 모드 선택 탭 */
+    .mode-tab-active {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.30) 0%, rgba(180, 83, 9, 0.22) 100%);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      box-shadow:
+        inset 0 1px 0 rgba(254, 243, 199, 0.28),
+        0 2px 0 rgba(120, 53, 15, 0.7),
+        0 3px 8px rgba(245, 158, 11, 0.16);
+    }
+    .mode-tab-idle {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.65) 100%);
+      border: 1px solid rgba(71, 85, 105, 0.28);
+      color: #94a3b8;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 0 rgba(2, 6, 23, 0.7);
+    }
+
+    /* 3D 12현 가야금 패드 버튼 */
+    .string-pad {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, #1d263b 0%, #111726 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        0 3px 0 #060912,
+        0 5px 10px rgba(0, 0, 0, 0.42);
+      transition: transform 0.08s ease, box-shadow 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .string-pad:active {
+      transform: translateY(2px);
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.45),
+        0 1px 0 #060912;
+    }
+    .string-pad.is-active {
+      background: linear-gradient(180deg, #2d261c 0%, #191613 100%);
+      border-color: rgba(251, 191, 36, 0.75);
+      box-shadow:
+        inset 0 1px 0 rgba(254, 243, 199, 0.28),
+        0 3px 0 #451a03,
+        0 0 14px rgba(251, 191, 36, 0.22);
+    }
+    .string-pad.is-locked {
+      background: linear-gradient(180deg, #2b2c59 0%, #171936 100%);
+      border-color: rgba(129, 140, 248, 0.85);
+      box-shadow:
+        inset 0 1px 0 rgba(224, 231, 255, 0.28),
+        0 3px 0 #1e1b4b,
+        0 0 14px rgba(99, 102, 241, 0.28);
+    }
+    .string-pad.is-tuned-now {
+      background: linear-gradient(180deg, #0d3b2e 0%, #07221b 100%);
+      border-color: rgba(52, 211, 153, 0.9);
+      box-shadow:
+        inset 0 1px 0 rgba(167, 243, 208, 0.3),
+        0 3px 0 #022c22,
+        0 0 16px rgba(16, 185, 129, 0.34);
+    }
+
+    /* 지진계 캔버스 반응형 설정 */
+    #seismograph-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center bg-slate-950">
+
+  <!-- 스마트폰 세로 비율 컨테이너 (최대 너비 440px, 100dvh 한 화면 고정) -->
+  <main class="safe-container w-full max-w-[440px] h-[100dvh] flex flex-col justify-between px-3 bg-gradient-to-b from-[#111829] via-[#090e1a] to-[#04060c] border-x border-slate-800/70 shadow-2xl overflow-hidden">
+
+    <!-- 1. 상단 헤더 & 조율 모드 선택 -->
+    <header class="shrink-0 space-y-2">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <!-- 기러기발(안족) 모티프 SVG 엠블럼 -->
+          <div class="w-7 h-7 rounded-xl bg-gradient-to-br from-amber-400/25 to-amber-700/20 border border-amber-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7h18" opacity="0.45" />
+              <path d="M12 5v5" />
+              <path d="M12 10l-5 9" />
+              <path d="M12 10l5 9" />
+              <circle cx="12" cy="7" r="1.6" fill="#fbbf24" stroke="none" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-[13.5px] font-black tracking-tight text-slate-100 leading-tight truncate">다단지 가야금 튜너</h1>
+            <div class="flex items-center gap-1 mt-0.5">
+              <!-- A4 기준 주파수 변경 버튼 (440 / 442 / 438Hz) -->
+              <button id="a4-btn" type="button" title="기준 주파수 변경 (440 / 442 / 438Hz)"
+                class="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800/90 text-amber-300 border border-slate-700/80 active:scale-95 transition">
+                A4=440
+              </button>
+              <!-- 모바일 마이크 감도 조절 버튼 -->
+              <button id="sens-btn" type="button" title="마이크 입력 감도 변경"
+                class="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-slate-800/90 text-sky-300 border border-slate-700/80 active:scale-95 transition">
+                감도:보통
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 효과음 토글 & 3D 마이크 전원 버튼 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="chime-toggle-btn" type="button" title="정음 알림음 켜기/끄기"
+            class="btn-3d btn-3d-dark px-2.5 py-2 rounded-xl text-xs font-bold text-emerald-400">
+            🔔
+          </button>
+          <button id="mic-btn" type="button"
+            class="btn-3d btn-3d-amber px-3 py-2 rounded-xl text-xs font-black text-slate-950 flex items-center gap-1.5">
+            <span id="mic-dot" class="w-2 h-2 rounded-full bg-slate-950"></span>
+            <span id="mic-label">마이크 켜기</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 조율 모드 탭 (3D 입체 탭) -->
+      <div id="mode-tabs" class="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800/90 shadow-inner">
+        <button data-mode="ipsi" class="mode-btn btn-3d mode-tab-active py-1.5 rounded-xl text-[11px] font-bold">
+          입시(C청)
+        </button>
+        <button data-mode="sanjo" class="mode-btn btn-3d mode-tab-idle py-1.5 rounded-xl text-[11px] font-medium">
+          산조(B청)
+        </button>
+        <button data-mode="sanjoLow" class="mode-btn btn-3d mode-tab-idle py-1.5 rounded-xl text-[11px] font-medium">
+          낮음(Bb청)
+        </button>
+        <button data-mode="byeongchang" class="mode-btn btn-3d mode-tab-idle py-1.5 rounded-xl text-[11px] font-medium">
+          병창(D청)
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. 중앙 GuitarTuna 스타일 지진계(Seismograph) 파형 패널 -->
+    <section id="meter-card" class="flex-[1.3] min-h-0 my-2 rounded-2xl bg-gradient-to-b from-slate-900/95 to-[#0b101d] border border-slate-700/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.45)] p-2.5 flex flex-col justify-between transition-colors duration-200 overflow-hidden">
+
+      <!-- 상단 음정 정보 바 (예: 2현 솔(피아노 도)) -->
+      <div class="shrink-0 w-full flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-slate-800/90">
+        <div class="flex items-baseline gap-1.5 min-w-0">
+          <span id="detected-string" class="text-xl font-black text-amber-400 leading-none shrink-0">6현</span>
+          <span id="detected-solfege" class="text-[15px] font-extrabold text-slate-100 leading-none truncate">솔(피아노 도)</span>
+          <span id="lock-badge" class="hidden text-[9.5px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/25 text-indigo-300 border border-indigo-400/40 shrink-0">고정</span>
+        </div>
+
+        <div class="text-right shrink-0">
+          <div class="flex items-baseline justify-end gap-1.5 leading-none">
+            <span id="detected-note" class="text-base font-mono font-bold text-white">C4</span>
+            <span id="target-freq" class="text-[10.5px] font-mono text-slate-400">261.6Hz</span>
+          </div>
+          <div id="live-freq" class="text-[10.5px] font-mono text-slate-500 mt-0.5">마이크 꺼짐</div>
+        </div>
+      </div>
+
+      <!-- 중앙 실시간 지진계(Seismograph) 캔버스 컨테이너 -->
+      <div id="canvas-wrapper" class="relative flex-1 min-h-[135px] w-full my-1.5 rounded-xl bg-[#050811] border border-slate-800 shadow-[inset_0_2px_10px_rgba(0,0,0,0.75)] overflow-hidden">
+        <canvas id="seismograph-canvas"></canvas>
+
+        <!-- 캔버스 상단 방향 힌트 오버레이 -->
+        <div class="pointer-events-none absolute top-1.5 left-2 right-2 flex items-center justify-between text-[10px] font-bold tracking-tight">
+          <span class="text-sky-300/90 bg-slate-950/75 border border-sky-500/20 px-1.5 py-0.5 rounded-md">◀ 낮음 (안족 왼쪽)</span>
+          <span class="text-emerald-300/95 bg-slate-950/80 border border-emerald-500/25 px-1.5 py-0.5 rounded-md font-mono">0</span>
+          <span class="text-rose-300/90 bg-slate-950/75 border border-rose-500/20 px-1.5 py-0.5 rounded-md">(안족 오른쪽) 높음 ▶</span>
+        </div>
+
+        <!-- 입력 신호 레벨 미니 바 (우측 하단) -->
+        <div class="pointer-events-none absolute bottom-1.5 right-2 flex items-center gap-1 bg-slate-950/80 px-1.5 py-0.5 rounded-md border border-slate-800/90">
+          <span class="text-[9px] font-mono text-slate-400">MIC</span>
+          <div class="w-10 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="input-level-bar" class="h-full w-0 bg-amber-400 transition-all duration-75 rounded-full"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 센트 수치 & 안족 이동 안내 배지 -->
+      <div class="shrink-0 w-full flex items-center justify-between gap-2 pt-1 border-t border-slate-800/90">
+        <span id="cent-display" class="text-xs font-mono font-bold text-slate-300 w-16 text-center bg-slate-800/80 border border-slate-700/60 py-1 rounded-lg shadow-inner">0 c</span>
+        <div id="tuning-guide" class="flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-slate-800/85 border border-slate-700/50 text-slate-300 transition-colors truncate">
+          마이크를 켜고 가야금 줄을 튕겨보세요
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 하단 12현 선택 & 기준음 듣기 패드 (1현 저음 ~ 12현 고음) -->
+    <section class="flex-1 min-h-0 flex flex-col justify-between pb-0.5">
+      <div class="shrink-0 flex items-center justify-between px-0.5 mb-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-slate-300">12현 선택 · 터치 시 기준음</span>
+          <span id="progress-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-800/90 text-emerald-400 border border-slate-700/80">0/12</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="reset-tuned-btn" type="button" class="hidden text-[11px] font-medium text-slate-400 hover:text-slate-200 underline">
+            초기화
+          </button>
+          <button id="auto-mode-btn" type="button" class="hidden text-[11px] font-bold text-amber-400 underline">
+            자동인식 복귀
+          </button>
+        </div>
+      </div>
+
+      <!-- 3열 x 4행 그리드: 입체감 있는 12현 패드 -->
+      <div id="strings-grid" class="grid grid-cols-3 grid-rows-4 gap-2 flex-1 min-h-0">
+        <!-- JavaScript에서 1현~12현 버튼 동적 생성 -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 모바일 마이크 권한/HTTPS 오류 해결 안내 모달 -->
+  <div id="mic-help-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-[380px] rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border border-slate-700/80 shadow-2xl p-4 space-y-3 text-slate-200">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-sm">🎙️</span>
+          <h2 id="mic-help-title" class="text-sm font-black text-white leading-tight">마이크를 켤 수 없습니다</h2>
+        </div>
+        <button id="mic-help-close-x" type="button" class="text-slate-400 hover:text-white px-1.5 py-0.5 text-sm font-bold">✕</button>
+      </div>
+
+      <p id="mic-help-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+
+      <div id="mic-help-steps" class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 space-y-1.5 text-[11.5px] text-slate-300 leading-relaxed">
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="mic-help-close-btn" type="button"
+          class="btn-3d btn-3d-amber px-4 py-2 rounded-xl text-xs font-black text-slate-950 w-full">
+          확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. 가야금 12현 조율 데이터 (A4=440Hz 기준 MIDI 노트 번호 기반 정밀 계산)
+     *    MIDI 번호를 사용하면 A4 기준 주파수(440/442/438Hz) 변경 시 모든 현의
+     *    목표 주파수가 오차 없이 자동으로 재계산됩니다.
+     * =========================================================================
+     */
+    const TUNING_PRESETS = {
+      ipsi: {
+        name: '입시(C청)',
+        strings: [
+          { num: 1,  solfege: '레', note: 'G2',  midi: 43 },
+          { num: 2,  solfege: '솔', note: 'C3',  midi: 48 },
+          { num: 3,  solfege: '라', note: 'D3',  midi: 50 },
+          { num: 4,  solfege: '레', note: 'G3',  midi: 55 },
+          { num: 5,  solfege: '미', note: 'A3',  midi: 57 },
+          { num: 6,  solfege: '솔', note: 'C4',  midi: 60 },
+          { num: 7,  solfege: '라', note: 'D4',  midi: 62 },
+          { num: 8,  solfege: '시', note: 'E4',  midi: 64 },
+          { num: 9,  solfege: '레', note: 'G4',  midi: 67 },
+          { num: 10, solfege: '미', note: 'A4',  midi: 69 },
+          { num: 11, solfege: '솔', note: 'C5',  midi: 72 },
+          { num: 12, solfege: '라', note: 'D5',  midi: 74 },
+        ],
+      },
+      sanjo: {
+        name: '산조(B청)',
+        strings: [
+          { num: 1,  solfege: '레', note: 'F#2', midi: 42 },
+          { num: 2,  solfege: '솔', note: 'B2',  midi: 47 },
+          { num: 3,  solfege: '라', note: 'C#3', midi: 49 },
+          { num: 4,  solfege: '레', note: 'F#3', midi: 54 },
+          { num: 5,  solfege: '미', note: 'G#3', midi: 56 },
+          { num: 6,  solfege: '솔', note: 'B3',  midi: 59 },
+          { num: 7,  solfege: '라', note: 'C#4', midi: 61 },
+          { num: 8,  solfege: '시', note: 'Eb4', midi: 63 },
+          { num: 9,  solfege: '레', note: 'F#4', midi: 66 },
+          { num: 10, solfege: '미', note: 'G#4', midi: 68 },
+          { num: 11, solfege: '솔', note: 'B4',  midi: 71 },
+          { num: 12, solfege: '라', note: 'C#5', midi: 73 },
+        ],
+      },
+      sanjoLow: {
+        name: '낮음(Bb청)',
+        strings: [
+          { num: 1,  solfege: '레', note: 'F2',  midi: 41 },
+          { num: 2,  solfege: '솔', note: 'Bb2', midi: 46 },
+          { num: 3,  solfege: '라', note: 'C3',  midi: 48 },
+          { num: 4,  solfege: '레', note: 'F3',  midi: 53 },
+          { num: 5,  solfege: '미', note: 'G3',  midi: 55 },
+          { num: 6,  solfege: '솔', note: 'Bb3', midi: 58 },
+          { num: 7,  solfege: '라', note: 'C4',  midi: 60 },
+          { num: 8,  solfege: '시', note: 'D4',  midi: 62 },
+          { num: 9,  solfege: '레', note: 'F4',  midi: 65 },
+          { num: 10, solfege: '미', note: 'G4',  midi: 67 },
+          { num: 11, solfege: '솔', note: 'Bb4', midi: 70 },
+          { num: 12, solfege: '라', note: 'C5',  midi: 72 },
+        ],
+      },
+      byeongchang: {
+        name: '병창(D청)',
+        strings: [
+          { num: 1,  solfege: '레', note: 'A2',  midi: 45 },
+          { num: 2,  solfege: '솔', note: 'D3',  midi: 50 },
+          { num: 3,  solfege: '라', note: 'E3',  midi: 52 },
+          { num: 4,  solfege: '레', note: 'A3',  midi: 57 },
+          { num: 5,  solfege: '미', note: 'B3',  midi: 59 },
+          { num: 6,  solfege: '솔', note: 'D4',  midi: 62 },
+          { num: 7,  solfege: '라', note: 'E4',  midi: 64 },
+          { num: 8,  solfege: '시', note: 'F#4', midi: 66 },
+          { num: 9,  solfege: '레', note: 'A4',  midi: 69 },
+          { num: 10, solfege: '미', note: 'B4',  midi: 71 },
+          { num: 11, solfege: '솔', note: 'D5',  midi: 74 },
+          { num: 12, solfege: '라', note: 'E5',  midi: 76 },
+        ],
+      },
+    };
+
+    const A4_OPTIONS = [440, 442, 438];
+    const TUNED_TOLERANCE_CENT = 4; // ±4 cent 이내를 정음으로 판정
+
+    // 모바일 환경별 마이크 입력 감도 프리셋 (노이즈 게이트 RMS 임계값)
+    const SENSITIVITY_OPTIONS = [
+      { label: '보통', rmsGate: 0.006 },
+      { label: '민감', rmsGate: 0.0032 },
+      { label: '소음차단', rmsGate: 0.013 },
+    ];
+
+    /**
+     * 영문 음이름(예: C3, F#2, Bb3)을 피아노 한글 계명(도, 파#, 시b)으로 변환
+     */
+    const PIANO_NOTE_MAP = {
+      'C': '도', 'C#': '도#', 'Db': '레b',
+      'D': '레', 'D#': '레#', 'Eb': '미b',
+      'E': '미',
+      'F': '파', 'F#': '파#', 'Gb': '솔b',
+      'G': '솔', 'G#': '솔#', 'Ab': '라b',
+      'A': '라', 'A#': '라#', 'Bb': '시b',
+      'B': '시',
+    };
+
+    function noteToPianoKo(note) {
+      const pitchClass = note.replace(/[0-9]/g, '');
+      return PIANO_NOTE_MAP[pitchClass] || pitchClass;
+    }
+
+    /**
+     * MIDI 노트 번호 -> 주파수 변환 (선택된 A4 기준 적용)
+     */
+    function midiToFreq(midi, a4Freq) {
+      return a4Freq * Math.pow(2, (midi - 69) / 12);
+    }
+
+    /**
+     * =========================================================================
+     * 2. 앱 전역 상태 및 오디오/지진계 버퍼
+     * =========================================================================
+     */
+    const state = {
+      mode: 'ipsi',
+      a4Index: 0, // 0: 440Hz, 1: 442Hz, 2: 438Hz
+      sensIndex: 0, // 0: 보통, 1: 민감, 2: 소음차단
+      isListening: false,
+      lockedStringNum: null,     // null이면 자동 인식, 1~12면 수동 고정
+      activeStringNum: 6,        // 기본 표시 현 (기준음 6현)
+      tunedStrings: new Set(),   // 정음 완료된 현 번호 기록
+      chimeEnabled: true,
+
+      // 정음 판정 및 스무딩 상태
+      tunedFrames: 0,
+      chimePlayedForCurrentHold: false,
+      smoothedCent: 0,
+      hasSignal: false,
+      lastSignalTime: 0,
+      pauseMicUntil: 0,          // 기준음 재생 시 스피커 소리 피드백 방지용
+
+      // 자동 인식 현 전환 히스테리시스 (급격한 현 튐 방지)
+      candidateStringNum: null,
+      candidateCount: 0,
+
+      // 중앙값 필터(Median Filter)용 최근 주파수 버퍼
+      freqHistory: [],
+      outlierCount: 0,
+      outlierFreqSum: 0,
+
+      // 지진계(Seismograph) 파형 히스토리
+      // 각 항목: { cent: number | null, tuned: boolean, rms: number }
+      traceHistory: [],
+      maxTracePoints: 170,       // 약 2.8~3초 분량의 파형 궤적 유지
+
+      // Web Audio API 객체 및 재사용 버퍼 (모바일 GC 끊김 방지)
+      audioCtx: null,
+      micSource: null,
+      highpassNode: null,
+      lowpassNode: null,
+      analyser: null,
+      micStream: null,
+      audioBuffer: null,
+      yinBuffer: null,
+      rafId: null,
+      wakeLock: null,
+    };
+
+    // DOM 요소 참조
+    const els = {
+      a4Btn: document.getElementById('a4-btn'),
+      sensBtn: document.getElementById('sens-btn'),
+      micBtn: document.getElementById('mic-btn'),
+      micDot: document.getElementById('mic-dot'),
+      micLabel: document.getElementById('mic-label'),
+      chimeToggleBtn: document.getElementById('chime-toggle-btn'),
+      modeBtns: document.querySelectorAll('.mode-btn'),
+      meterCard: document.getElementById('meter-card'),
+      detectedString: document.getElementById('detected-string'),
+      detectedSolfege: document.getElementById('detected-solfege'),
+      lockBadge: document.getElementById('lock-badge'),
+      detectedNote: document.getElementById('detected-note'),
+      targetFreq: document.getElementById('target-freq'),
+      liveFreq: document.getElementById('live-freq'),
+      canvasWrapper: document.getElementById('canvas-wrapper'),
+      canvas: document.getElementById('seismograph-canvas'),
+      inputLevelBar: document.getElementById('input-level-bar'),
+      centDisplay: document.getElementById('cent-display'),
+      tuningGuide: document.getElementById('tuning-guide'),
+      stringsGrid: document.getElementById('strings-grid'),
+      progressBadge: document.getElementById('progress-badge'),
+      autoModeBtn: document.getElementById('auto-mode-btn'),
+      resetTunedBtn: document.getElementById('reset-tuned-btn'),
+      micHelpModal: document.getElementById('mic-help-modal'),
+      micHelpTitle: document.getElementById('mic-help-title'),
+      micHelpDesc: document.getElementById('mic-help-desc'),
+      micHelpSteps: document.getElementById('mic-help-steps'),
+      micHelpCloseX: document.getElementById('mic-help-close-x'),
+      micHelpCloseBtn: document.getElementById('mic-help-close-btn'),
+    };
+
+    const canvasCtx = els.canvas.getContext('2d');
+    let canvasWidth = 360;
+    let canvasHeight = 180;
+
+    /**
+     * 현재 선택된 조율 모드와 A4 기준 주파수가 반영된 12현 리스트 반환
+     */
+    function getCurrentStrings() {
+      const a4 = A4_OPTIONS[state.a4Index];
+      return TUNING_PRESETS[state.mode].strings.map((s) => ({
+        ...s,
+        pianoKo: noteToPianoKo(s.note),
+        freq: midiToFreq(s.midi, a4),
+      }));
+    }
+
+    /**
+     * =========================================================================
+     * 3. 반응형 지진계(Seismograph) 캔버스 초기화 및 렌더링
+     * =========================================================================
+     */
+    function resizeCanvas() {
+      const rect = els.canvasWrapper.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvasWidth = rect.width;
+      canvasHeight = rect.height;
+
+      els.canvas.width = Math.round(canvasWidth * dpr);
+      els.canvas.height = Math.round(canvasHeight * dpr);
+      canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawSeismograph();
+    }
+
+    /**
+     * 센트(-50 ~ +50) 값을 캔버스 X 좌표로 변환
+     */
+    function centToX(cent) {
+      const clamped = Math.max(-50, Math.min(50, cent));
+      const paddingX = 22;
+      const usableW = canvasWidth - paddingX * 2;
+      return paddingX + ((clamped + 50) / 100) * usableW;
+    }
+
+    /**
+     * 센트 값에 따른 직관적 색상 반환 (낮음: 하늘색, 정음: 초록색, 높음: 빨간색)
+     */
+    function getCentColor(cent) {
+      const abs = Math.abs(cent);
+      if (abs <= TUNED_TOLERANCE_CENT) return '#10b981'; // Emerald Green
+      if (cent < 0) return '#38bdf8';                    // Sky Blue (Flat)
+      return '#fb7185';                                  // Rose Red (Sharp)
+    }
+
+    /**
+     * GuitarTuna 스타일 지진계(Seismograph) 렌더링
+     * - 상단 24% 지점에 실시간 음정 퍽(Puck) 위치
+     * - 퍽 아래로 과거 음정 변화가 연속 파형으로 흘러내림
+     */
+    function drawSeismograph() {
+      const ctx = canvasCtx;
+      const w = canvasWidth;
+      const h = canvasHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const centerX = centToX(0);
+      const puckY = Math.max(38, h * 0.25); // 실시간 음정 볼(Puck)의 Y 위치
+      const safeLeftX = centToX(-TUNED_TOLERANCE_CENT);
+      const safeRightX = centToX(TUNED_TOLERANCE_CENT);
+
+      // 0) 은은한 라디얼 비네팅 배경 그래픽
+      const bgGrad = ctx.createRadialGradient(centerX, puckY, 10, centerX, h * 0.55, Math.max(w, h) * 0.8);
+      bgGrad.addColorStop(0, 'rgba(30, 41, 59, 0.28)');
+      bgGrad.addColorStop(1, 'rgba(2, 6, 23, 0)');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 1) 정음 안전 구역(±4 cent) 세로 밴드 배경
+      const isCurrentlyTuned = state.hasSignal && Math.abs(state.smoothedCent) <= TUNED_TOLERANCE_CENT;
+      ctx.fillStyle = isCurrentlyTuned ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.06)';
+      ctx.fillRect(safeLeftX, 0, safeRightX - safeLeftX, h);
+
+      // 2) 세로 기준 눈금선 (-50, -25, -10, +10, +25, +50)
+      const gridMarks = [-50, -25, -10, 10, 25, 50];
+      ctx.lineWidth = 1;
+      gridMarks.forEach((mark) => {
+        const gx = centToX(mark);
+        ctx.beginPath();
+        ctx.strokeStyle = Math.abs(mark) === 25 ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.08)';
+        ctx.setLineDash(Math.abs(mark) === 10 ? [3, 4] : []);
+        ctx.moveTo(gx, 24);
+        ctx.lineTo(gx, h);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // 3) 중앙 0 cent 목표 기준선
+      ctx.beginPath();
+      ctx.strokeStyle = isCurrentlyTuned ? 'rgba(16, 185, 129, 0.95)' : 'rgba(16, 185, 129, 0.45)';
+      ctx.lineWidth = isCurrentlyTuned ? 2.5 : 1.5;
+      ctx.moveTo(centerX, 22);
+      ctx.lineTo(centerX, h);
+      ctx.stroke();
+
+      // 4) 상단 현재 측정 라인 (가로 가이드선)
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.moveTo(12, puckY);
+      ctx.lineTo(w - 12, puckY);
+      ctx.stroke();
+
+      // 5) 지진계 연속 파형(Trace) 그리기 (puckY에서 하단 h까지 흐르는 궤적)
+      const history = state.traceHistory;
+      const traceHeight = h - puckY;
+      const stepY = traceHeight / state.maxTracePoints;
+
+      if (history.length > 1) {
+        // 끊어진 구간(무음)은 선을 잇지 않고 세그먼트 단위로 매끄럽게 그림
+        for (let i = 0; i < history.length - 1; i++) {
+          const p0 = history[i];
+          const p1 = history[i + 1];
+          if (p0.cent === null || p1.cent === null) continue;
+          // 급격한 현 전환/튐 구간은 선을 끊어 깔끔한 파형 유지
+          if (Math.abs(p0.cent - p1.cent) > 25) continue;
+
+          const y0 = puckY + i * stepY;
+          const y1 = puckY + (i + 1) * stepY;
+          const x0 = centToX(p0.cent);
+          const x1 = centToX(p1.cent);
+
+          const progress = i / state.maxTracePoints;
+          const alpha = Math.max(0.05, 1 - progress * 0.92);
+          const color = getCentColor(p0.cent);
+
+          // 지진계 메인 파형 선 (외곽 글로우 + 내부 코어 이중 레이어)
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 6.2 * (1 - progress * 0.45);
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = alpha * 0.22;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 3.0 * (1 - progress * 0.42);
+          ctx.lineCap = 'round';
+          ctx.globalAlpha = alpha;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 6) 실시간 음정 인디케이터 퍽(Puck) 입체 렌더링
+      const activeX = state.hasSignal ? centToX(state.smoothedCent) : centerX;
+      const puckColor = state.hasSignal ? getCentColor(state.smoothedCent) : '#475569';
+
+      // 신호가 있을 때 중심선에서 퍽까지 연결 바 표시 (편차 시각화)
+      if (state.hasSignal) {
+        ctx.beginPath();
+        ctx.strokeStyle = puckColor;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.65;
+        ctx.moveTo(centerX, puckY);
+        ctx.lineTo(activeX, puckY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // 퍽 외곽 글로우
+      if (state.hasSignal) {
+        ctx.beginPath();
+        ctx.arc(activeX, puckY, isCurrentlyTuned ? 22 : 17, 0, Math.PI * 2);
+        ctx.fillStyle = puckColor;
+        ctx.globalAlpha = isCurrentlyTuned ? 0.28 : 0.20;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // 퍽 입체 본체 (구형 그라데이션 + 그림자)
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      ctx.arc(activeX, puckY, 13, 0, Math.PI * 2);
+      const puckGrad = ctx.createRadialGradient(activeX - 4, puckY - 4, 2, activeX, puckY, 14);
+      if (state.hasSignal) {
+        puckGrad.addColorStop(0, '#ffffff');
+        puckGrad.addColorStop(0.28, puckColor);
+        puckGrad.addColorStop(1, '#0f172a');
+      } else {
+        puckGrad.addColorStop(0, '#475569');
+        puckGrad.addColorStop(1, '#0f172a');
+      }
+      ctx.fillStyle = puckGrad;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(activeX, puckY, 13, 0, Math.PI * 2);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = state.hasSignal ? 'rgba(255, 255, 255, 0.85)' : '#64748b';
+      ctx.stroke();
+
+      // 퍽 내부 텍스트 (정음이면 ✓, 아니면 센트 수치)
+      ctx.fillStyle = state.hasSignal ? '#04100b' : '#cbd5e1';
+      ctx.font = '800 10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!state.hasSignal) {
+        ctx.fillText('•', activeX, puckY + 0.5);
+      } else if (isCurrentlyTuned) {
+        ctx.font = '900 13px sans-serif';
+        ctx.fillText('✓', activeX, puckY + 0.5);
+      } else {
+        const c = Math.round(state.smoothedCent);
+        ctx.fillText(c > 0 ? `+${c}` : `${c}`, activeX, puckY + 0.5);
+      }
+
+      // 7) 하단 눈금 숫자 (-50, -25, 0, +25, +50)
+      ctx.font = '600 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const labelMarks = [
+        { v: -50, color: '#38bdf8' },
+        { v: -25, color: '#64748b' },
+        { v: 0,   color: '#10b981' },
+        { v: 25,  color: '#64748b' },
+        { v: 50,  color: '#fb7185' },
+      ];
+      labelMarks.forEach((m) => {
+        ctx.fillStyle = m.color;
+        ctx.fillText(m.v > 0 ? `+${m.v}` : `${m.v}`, centToX(m.v), h - 4);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 4. 정밀 오디오 DSP 엔진 (밴드패스 필터 + 개선된 YIN + 옥타브 보정 + 중앙값 필터)
+     * =========================================================================
+     */
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AudioCtx();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    /**
+     * 개선된 YIN 피치 검출 알고리즘
+     * - DC 오프셋 제거 및 고음현(6~12현) 감쇠 특성에 맞춘 1024 샘플 창 적용
+     * - 수동 고정 모드 시 목표 현 주변(±6반음)만 집중 탐색해 울림통/배음 간섭 원천 차단
+     * - 포물선 보간법(Parabolic Interpolation)으로 0.1Hz 미만 정밀도 확보
+     */
+    function detectPitchYIN(buffer, sampleRate, lockedTargetFreq = null) {
+      const size = buffer.length;
+      const halfSize = size >> 1; // 2048 샘플
+
+      // 1) DC 오프셋(평균값) 계산 및 음량(RMS) 측정
+      let mean = 0;
+      for (let i = 0; i < size; i++) mean += buffer[i];
+      mean /= size;
+
+      let sumSq = 0;
+      for (let i = 0; i < size; i++) {
+        const v = buffer[i] - mean;
+        buffer[i] = v;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / size);
+
+      // 선택된 마이크 감도 프리셋에 따른 노이즈 게이트 적용
+      const rmsGate = SENSITIVITY_OPTIONS[state.sensIndex].rmsGate;
+      if (rms < rmsGate) {
+        return { freq: -1, clarity: 0, rms };
+      }
+
+      // 2) 유효 주파수 대역 설정
+      //    수동 고정 모드면 목표 현의 ±6반음 범위만 집중 탐색, 자동 모드면 75Hz~780Hz 전체 탐색
+      const minFreq = lockedTargetFreq ? Math.max(72, lockedTargetFreq * 0.70) : 75;
+      const maxFreq = lockedTargetFreq ? Math.min(900, lockedTargetFreq * 1.42) : 780;
+
+      const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
+      const maxLag = Math.min(Math.floor(sampleRate / minFreq), halfSize - 1);
+
+      if (!state.yinBuffer || state.yinBuffer.length < maxLag + 1) {
+        state.yinBuffer = new Float32Array(maxLag + 1);
+      }
+      const yin = state.yinBuffer;
+      yin[0] = 1;
+
+      // 3) 차분 함수(Difference Function) 및 누적 평균 정규화(CMND)
+      //    1024 샘플(약 21ms): 1현 저음(~2주기)과 빠른 감쇠의 6~12현 고음 모두에 최적화
+      const windowSize = Math.min(halfSize, Math.max(1024, maxLag + 64));
+      let runningSum = 0;
+
+      for (let tau = 1; tau <= maxLag; tau++) {
+        let diff = 0;
+        for (let i = 0; i < windowSize; i++) {
+          const delta = buffer[i] - buffer[i + tau];
+          diff += delta * delta;
+        }
+        runningSum += diff;
+        yin[tau] = runningSum === 0 ? 1 : (diff * tau) / runningSum;
+      }
+
+      // 4) 절대 임계값(0.15) 이하 첫 번째 지역 최솟값 탐색
+      //    고음현(6~12현)에 울림통 저음이 섞여도 기본음 골짜기를 놓치지 않도록 0.15 사용
+      const threshold = 0.15;
+      let bestTau = -1;
+
+      for (let tau = minLag; tau < maxLag; tau++) {
+        if (yin[tau] < threshold) {
+          while (tau + 1 < maxLag && yin[tau + 1] < yin[tau]) {
+            tau++;
+          }
+          bestTau = tau;
+          break;
+        }
+      }
+
+      // 임계값 이하가 없으면 가장 명확한 지역 최솟값 확인 (0.24 미만일 때만 허용)
+      if (bestTau === -1) {
+        let minVal = 1;
+        for (let tau = minLag; tau < maxLag; tau++) {
+          if (yin[tau] < minVal) {
+            minVal = yin[tau];
+            bestTau = tau;
+          }
+        }
+        if (minVal > 0.24) {
+          return { freq: -1, clarity: 0, rms };
+        }
+      }
+
+      // 5) 1~2현 저음 전용 2배음 보정 (자동 모드 & 300Hz 이하 구간에서만 제한 적용)
+      //    6~12현 고음은 절대 아래 옥타브로 끌어내리지 않음
+      const prelimFreq = sampleRate / bestTau;
+      const doubleTau = bestTau * 2;
+      if (!lockedTargetFreq && prelimFreq < 300 && yin[bestTau] > 0.08 && doubleTau < maxLag - 2) {
+        let subBest = doubleTau;
+        let subMin = yin[doubleTau];
+        for (let k = Math.max(minLag, doubleTau - 3); k <= Math.min(maxLag - 1, doubleTau + 3); k++) {
+          if (yin[k] < subMin) {
+            subMin = yin[k];
+            subBest = k;
+          }
+        }
+        if (subMin < 0.045 && subMin < yin[bestTau] * 0.45) {
+          bestTau = subBest;
+        }
+      }
+
+      // 6) 포물선 보간법(Parabolic Interpolation)으로 소수점 단위 정밀 tau 계산
+      let refinedTau = bestTau;
+      if (bestTau > 1 && bestTau < maxLag - 1) {
+        const s0 = yin[bestTau - 1];
+        const s1 = yin[bestTau];
+        const s2 = yin[bestTau + 1];
+        const denom = 2 * (s0 - 2 * s1 + s2);
+        if (Math.abs(denom) > 1e-9) {
+          refinedTau = bestTau + (s0 - s2) / denom;
+        }
+      }
+
+      const clarity = Math.max(0, 1 - yin[bestTau]);
+      const freq = sampleRate / refinedTau;
+
+      if (freq < minFreq || freq > maxFreq || clarity < 0.74) {
+        return { freq: -1, clarity, rms };
+      }
+      return { freq, clarity, rms };
+    }
+
+    /**
+     * 글리치 차단 중앙값 필터
+     * - 단일 프레임의 배음/잡음 튐(±100 cent 초과)은 즉시 무시해 지진계 튐 방지
+     * - 새로운 현의 음이 3프레임 연속으로 일관되게 들어올 때만 버퍼를 새 음으로 전환
+     */
+    function stabilizeFrequency(newFreq) {
+      if (state.freqHistory.length > 0) {
+        const sortedPrev = [...state.freqHistory].sort((a, b) => a - b);
+        const prevMedian = sortedPrev[Math.floor(sortedPrev.length / 2)];
+        const diffCents = Math.abs(1200 * Math.log2(newFreq / prevMedian));
+
+        if (diffCents > 100) {
+          state.outlierCount++;
+          state.outlierFreqSum += newFreq;
+          if (state.outlierCount < 3) {
+            // 1~2프레임 튄 잡음은 무시
+            return null;
+          }
+          // 3프레임 연속 새 음이 들어오면 새 현으로 깔끔하게 전환
+          const avgNewFreq = state.outlierFreqSum / state.outlierCount;
+          state.freqHistory = [avgNewFreq];
+          state.outlierCount = 0;
+          state.outlierFreqSum = 0;
+          return avgNewFreq;
+        }
+      }
+
+      state.outlierCount = 0;
+      state.outlierFreqSum = 0;
+      state.freqHistory.push(newFreq);
+      if (state.freqHistory.length > 5) {
+        state.freqHistory.shift();
+      }
+      const sorted = [...state.freqHistory].sort((a, b) => a - b);
+      return sorted[Math.floor(sorted.length / 2)];
+    }
+
+    /**
+     * 입력 주파수에 가장 가까운 현(또는 수동 고정된 현) 매칭 및 Cent 계산
+     */
+    function matchTargetString(freq) {
+      const strings = getCurrentStrings();
+
+      // 수동 고정 모드
+      if (state.lockedStringNum !== null) {
+        const target = strings.find((s) => s.num === state.lockedStringNum);
+        const cents = 1200 * Math.log2(freq / target.freq);
+        return { stringObj: target, cents };
+      }
+
+      // 자동 인식 모드: 가장 가까운 현 탐색
+      let closest = strings[0];
+      let minAbsCents = Infinity;
+      let bestCents = 0;
+
+      for (const s of strings) {
+        const cents = 1200 * Math.log2(freq / s.freq);
+        const absCents = Math.abs(cents);
+        if (absCents < minAbsCents) {
+          minAbsCents = absCents;
+          closest = s;
+          bestCents = cents;
+        }
+      }
+
+      // 어떤 현과도 130 cent 이상 동떨어진 비정상 신호는 무시
+      if (minAbsCents > 130) {
+        return null;
+      }
+
+      // 히스테리시스: 다른 현이 감지되면 2프레임 연속 확인될 때 전환 (대기 중 잘못된 센트 출력 금지)
+      if (closest.num !== state.activeStringNum && state.hasSignal) {
+        if (state.candidateStringNum === closest.num) {
+          state.candidateCount++;
+        } else {
+          state.candidateStringNum = closest.num;
+          state.candidateCount = 1;
+        }
+
+        if (state.candidateCount < 2) {
+          return null;
+        }
+      }
+
+      state.candidateStringNum = null;
+      state.candidateCount = 0;
+      return { stringObj: closest, cents: bestCents };
+    }
+
+    /**
+     * =========================================================================
+     * 5. 기준음 합성 재생 및 정음 알림음 / 진동 피드백
+     * =========================================================================
+     */
+    function playReferenceTone(freq) {
+      try {
+        const ctx = ensureAudioContext();
+        const now = ctx.currentTime;
+
+        // 기준음 스피커 소리가 마이크로 다시 들어가는 것을 방지 (0.9초간 마이크 분석 일시정지)
+        state.pauseMicUntil = performance.now() + 900;
+        state.freqHistory = [];
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        const osc2Gain = ctx.createGain();
+
+        // 가야금 명주실 뜯는 느낌의 따뜻한 음색 합성
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, now);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2, now);
+        osc2Gain.gain.setValueAtTime(0.22, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.min(freq * 5.5, 3000), now);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.4, 200), now + 1.2);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.30, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4);
+
+        osc1.connect(filter);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.45);
+        osc2.stop(now + 1.45);
+      } catch (err) {
+        console.error('기준음 재생 오류:', err);
+      }
+    }
+
+    function playTunedChime() {
+      // 모바일 햅틱 진동 피드백 (지원 기기)
+      if (navigator.vibrate) {
+        try { navigator.vibrate(35); } catch (_) {}
+      }
+
+      if (!state.chimeEnabled) return;
+      try {
+        const ctx = ensureAudioContext();
+        const now = ctx.currentTime;
+
+        // 알림음 소리가 마이크로 다시 들어가 그래프가 튀는 현상 방지
+        state.pauseMicUntil = performance.now() + 450;
+        state.freqHistory = [];
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1046.5, now);      // C6
+        osc.frequency.setValueAtTime(1318.5, now + 0.07); // E6
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.38);
+      } catch (err) {
+        console.error('정음 알림음 오류:', err);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. 실시간 분석 및 지진계 애니메이션 루프
+     * =========================================================================
+     */
+    function mainLoop() {
+      if (!state.isListening || !state.analyser) return;
+
+      const now = performance.now();
+      state.analyser.getFloatTimeDomainData(state.audioBuffer);
+
+      // 수동 고정 모드일 경우 목표 현의 주파수를 YIN에 전달해 탐색 정확도 극대화
+      let lockedTargetFreq = null;
+      if (state.lockedStringNum !== null) {
+        const lockedObj = getCurrentStrings().find((s) => s.num === state.lockedStringNum);
+        if (lockedObj) lockedTargetFreq = lockedObj.freq;
+      }
+
+      // 기준음/알림음 재생 직후 피드백 방지 구간 처리
+      const isPausedForTone = now < state.pauseMicUntil;
+      const result = isPausedForTone
+        ? { freq: -1, clarity: 0, rms: 0 }
+        : detectPitchYIN(state.audioBuffer, state.audioCtx.sampleRate, lockedTargetFreq);
+
+      // 입력 레벨 미터 바 업데이트
+      const levelPct = Math.min(100, Math.round(result.rms * 700));
+      els.inputLevelBar.style.width = `${levelPct}%`;
+      els.inputLevelBar.className = `h-full transition-all duration-75 rounded-full ${
+        levelPct > 70 ? 'bg-rose-400' : levelPct > 15 ? 'bg-emerald-400' : 'bg-amber-400'
+      }`;
+
+      let validMatch = null;
+      let medianFreq = -1;
+
+      if (result.freq > 0) {
+        const stabilized = stabilizeFrequency(result.freq);
+        if (stabilized !== null) {
+          medianFreq = stabilized;
+          validMatch = matchTargetString(medianFreq);
+        }
+      }
+
+      if (validMatch !== null) {
+        const { stringObj, cents } = validMatch;
+        const clampedCent = Math.max(-50, Math.min(50, cents));
+        const stringChanged = state.activeStringNum !== stringObj.num;
+
+        // 현이 바뀌었으면 이전 스무딩/정음 카운터를 초기화하고 파형에 구분선(공백) 삽입
+        if (stringChanged) {
+          state.activeStringNum = stringObj.num;
+          state.tunedFrames = 0;
+          state.chimePlayedForCurrentHold = false;
+          state.smoothedCent = clampedCent;
+          state.traceHistory.unshift({ cent: null, tuned: false, rms: 0 });
+        } else {
+          // 적응형 지수 이동 평균(EMA): 편차가 크면 빠르게 따라가고, 정음 근처에선 부드럽게 안정화
+          const alpha = Math.abs(clampedCent - state.smoothedCent) > 12 ? 0.36 : 0.22;
+          state.smoothedCent = state.hasSignal
+            ? state.smoothedCent * (1 - alpha) + clampedCent * alpha
+            : clampedCent;
+        }
+
+        state.hasSignal = true;
+        state.lastSignalTime = now;
+
+        const isTuned = Math.abs(state.smoothedCent) <= TUNED_TOLERANCE_CENT;
+
+        // 지진계 히스토리 맨 앞(최신)에 추가
+        state.traceHistory.unshift({
+          cent: state.smoothedCent,
+          tuned: isTuned,
+          rms: result.rms,
+        });
+
+        updateMeterUI(stringObj, medianFreq, state.smoothedCent, true);
+        highlightActiveStringCard(stringObj.num, isTuned);
+      } else {
+        // 신호가 끊겼거나 글리치 프레임인 경우 지진계에 공백(null) 삽입
+        state.traceHistory.unshift({ cent: null, tuned: false, rms: 0 });
+
+        // 0.35초 이상 무음이면 대기 상태로 전환
+        if (now - state.lastSignalTime > 350) {
+          state.hasSignal = false;
+          state.freqHistory = [];
+          state.outlierCount = 0;
+          state.outlierFreqSum = 0;
+          state.tunedFrames = 0;
+          state.chimePlayedForCurrentHold = false;
+          els.liveFreq.textContent = isPausedForTone ? '기준음 재생 중...' : '소리 대기 중...';
+          els.meterCard.classList.remove('tuned-glow', 'border-emerald-500/70', 'bg-emerald-950/20');
+          els.meterCard.classList.add('border-slate-800');
+        }
+      }
+
+      // 지진계 히스토리 길이 제한
+      if (state.traceHistory.length > state.maxTracePoints) {
+        state.traceHistory.pop();
+      }
+
+      drawSeismograph();
+      state.rafId = requestAnimationFrame(mainLoop);
+    }
+
+    /**
+     * 상단/하단 텍스트 및 안족 이동 가이드 업데이트
+     */
+    function updateMeterUI(stringObj, detectedFreq, cent, isSignalActive) {
+      els.detectedString.textContent = `${stringObj.num}현`;
+      els.detectedSolfege.textContent = `${stringObj.solfege}(피아노 ${stringObj.pianoKo})`;
+      els.detectedNote.textContent = stringObj.note;
+      els.targetFreq.textContent = `${stringObj.freq.toFixed(1)}Hz`;
+
+      if (!isSignalActive) {
+        els.liveFreq.textContent = state.isListening ? '소리 대기 중...' : '마이크 꺼짐';
+        els.centDisplay.textContent = '0 c';
+        els.centDisplay.className = 'text-xs font-mono font-bold text-slate-300 w-16 text-center bg-slate-800/80 border border-slate-700/60 py-1 rounded-lg shadow-inner';
+        els.meterCard.classList.remove('tuned-glow', 'border-emerald-500/70', 'bg-emerald-950/20');
+        els.meterCard.classList.add('border-slate-700/60');
+        return;
+      }
+
+      els.liveFreq.textContent = `측정: ${detectedFreq.toFixed(1)} Hz`;
+
+      const roundedCent = Math.round(cent);
+      const sign = roundedCent > 0 ? '+' : '';
+      els.centDisplay.textContent = `${sign}${roundedCent} c`;
+
+      const absCent = Math.abs(cent);
+
+      // 1) 정음 범위 (±4 cent 이내)
+      if (absCent <= TUNED_TOLERANCE_CENT) {
+        els.centDisplay.className = 'text-xs font-mono font-bold text-emerald-300 w-16 text-center bg-emerald-500/20 border border-emerald-500/40 py-1 rounded-lg';
+        els.tuningGuide.textContent = '✓ 정음입니다! 정확히 맞았습니다';
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 truncate';
+
+        els.meterCard.classList.add('tuned-glow', 'border-emerald-500/70', 'bg-emerald-950/20');
+        els.meterCard.classList.remove('border-slate-700/60');
+
+        // 약 0.25초 이상 정음 유지 시 알림음 + 조율 완료 체크 표시
+        state.tunedFrames++;
+        if (state.tunedFrames === 14 && !state.chimePlayedForCurrentHold) {
+          playTunedChime();
+          state.chimePlayedForCurrentHold = true;
+          if (!state.tunedStrings.has(stringObj.num)) {
+            state.tunedStrings.add(stringObj.num);
+            els.resetTunedBtn.classList.remove('hidden');
+            updateProgressBadge();
+            renderStringsGrid();
+          }
+        }
+      }
+      // 2) 음이 높음 (+4 cent 초과)
+      else if (cent > TUNED_TOLERANCE_CENT) {
+        state.tunedFrames = 0;
+        state.chimePlayedForCurrentHold = false;
+        els.centDisplay.className = 'text-xs font-mono font-bold text-rose-300 w-16 text-center bg-rose-500/15 border border-rose-500/30 py-1 rounded-lg';
+        els.tuningGuide.textContent = '높음 ▲ 안족을 오른쪽(부들)으로 이동';
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 truncate';
+
+        els.meterCard.classList.remove('tuned-glow', 'border-emerald-500/70', 'bg-emerald-950/20');
+        els.meterCard.classList.add('border-slate-700/60');
+      }
+      // 3) 음이 낮음 (-4 cent 미만)
+      else {
+        state.tunedFrames = 0;
+        state.chimePlayedForCurrentHold = false;
+        els.centDisplay.className = 'text-xs font-mono font-bold text-sky-300 w-16 text-center bg-sky-500/15 border border-sky-500/30 py-1 rounded-lg';
+        els.tuningGuide.textContent = '낮음 ▼ 안족을 왼쪽(좌단)으로 이동';
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate';
+
+        els.meterCard.classList.remove('tuned-glow', 'border-emerald-500/70', 'bg-emerald-950/20');
+        els.meterCard.classList.add('border-slate-700/60');
+      }
+    }
+
+    function updateProgressBadge() {
+      const count = state.tunedStrings.size;
+      els.progressBadge.textContent = `${count}/12`;
+      els.progressBadge.className = count === 12
+        ? 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/25 text-emerald-300 border border-emerald-400/50'
+        : 'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-800/90 text-emerald-400 border border-slate-700/80';
+    }
+
+    /**
+     * =========================================================================
+     * 7. 마이크 제어 및 모바일 화면 꺼짐 방지(Wake Lock)
+     * =========================================================================
+     */
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {
+        // 미지원 브라우저에서는 무시
+      }
+    }
+
+    function releaseWakeLock() {
+      if (state.wakeLock) {
+        try { state.wakeLock.release(); } catch (_) {}
+        state.wakeLock = null;
+      }
+    }
+
+    /**
+     * 마이크 오류 원인별 친절한 해결 안내 모달 표시
+     */
+    function showMicHelpModal(title, desc, stepsHtml) {
+      els.micHelpTitle.textContent = title;
+      els.micHelpDesc.textContent = desc;
+      els.micHelpSteps.innerHTML = stepsHtml;
+      els.micHelpModal.classList.remove('hidden');
+    }
+
+    function hideMicHelpModal() {
+      els.micHelpModal.classList.add('hidden');
+    }
+
+    async function toggleMicrophone() {
+      if (state.isListening) {
+        stopMicrophone();
+        return;
+      }
+
+      // 1) 보안 컨텍스트(HTTPS) 및 브라우저 마이크 API 지원 여부 사전 점검
+      const isLocalFile = window.location.protocol === 'file:' || window.location.protocol === 'content:';
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        els.tuningGuide.textContent = isLocalFile
+          ? '파일 직접 실행 시 마이크 차단됨 (HTTPS 필요)'
+          : 'HTTPS 보안 주소 또는 Chrome/Safari에서 열어주세요';
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300 truncate';
+
+        showMicHelpModal(
+          isLocalFile ? '파일을 직접 열면 마이크가 차단됩니다' : '보안 주소(HTTPS)가 필요합니다',
+          '스마트폰 브라우저는 보안 정책상 기기에 저장된 HTML 파일을 직접 열거나 일반 HTTP 주소에서는 마이크를 허용하지 않습니다.',
+          `
+            <p class="font-bold text-amber-300">📱 스마트폰에서 마이크 쓰는 가장 쉬운 방법:</p>
+            <p>1. <span class="text-white font-bold">Netlify Drop</span>(app.netlify.com/drop) 또는 <span class="text-white font-bold">GitHub Pages</span>에 이 HTML 파일을 올리면 무료 <b>https://</b> 주소가 생성됩니다.</p>
+            <p>2. 생성된 <b>https://</b> 주소를 스마트폰의 <b>Chrome</b> 또는 <b>Safari</b>에서 열어주세요.</p>
+            <p>3. 카카오톡/네이버 인앱 브라우저라면 <b>외부 브라우저로 열기</b>를 선택하세요.</p>
+          `
+        );
+        return;
+      }
+
+      try {
+        // iOS Safari 제스처 만료 방지를 위해 AudioContext는 동기 생성만 먼저 수행
+        const ctx = ensureAudioContext();
+
+        // 2) 마이크 스트림 요청 (고급 옵션 실패 시 모바일 호환 기본 옵션으로 자동 폴백)
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          });
+        } catch (constraintErr) {
+          if (constraintErr.name === 'OverconstrainedError' || constraintErr.name === 'TypeError') {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } else {
+            throw constraintErr;
+          }
+        }
+
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+
+        state.micStream = stream;
+        const source = ctx.createMediaStreamSource(stream);
+
+        // 대역 통과 필터 체인: 75Hz 이하 저주파 잡음/울림통 제거 + 2000Hz 이상 고주파 타격음 감쇠
+        const highpass = ctx.createBiquadFilter();
+        highpass.type = 'highpass';
+        highpass.frequency.value = 75;
+        highpass.Q.value = 0.7;
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.value = 2000;
+        lowpass.Q.value = 0.7;
+
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 4096;
+        analyser.smoothingTimeConstant = 0;
+
+        source.connect(highpass);
+        highpass.connect(lowpass);
+        lowpass.connect(analyser);
+
+        state.micSource = source;
+        state.highpassNode = highpass;
+        state.lowpassNode = lowpass;
+        state.analyser = analyser;
+        state.audioBuffer = new Float32Array(analyser.fftSize);
+        state.traceHistory = [];
+        state.freqHistory = [];
+        state.outlierCount = 0;
+        state.outlierFreqSum = 0;
+        state.candidateCount = 0;
+        state.isListening = true;
+
+        requestWakeLock();
+
+        els.micBtn.className = 'btn-3d btn-3d-rose px-3 py-2 rounded-xl text-xs font-black text-white flex items-center gap-1.5';
+        els.micDot.className = 'w-2 h-2 rounded-full bg-white animate-ping';
+        els.micLabel.textContent = '마이크 끄기';
+        els.tuningGuide.textContent = '가야금 줄을 튕겨 파형을 확인하세요';
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-slate-800/85 border border-slate-700/50 text-slate-300 truncate';
+
+        mainLoop();
+      } catch (err) {
+        console.error('마이크 접근 오류:', err);
+
+        let title = '마이크 권한을 허용해 주세요';
+        let desc = '브라우저 또는 스마트폰 설정에서 마이크 접근이 차단되어 있습니다.';
+        let steps = `
+          <p class="font-bold text-amber-300">🔧 해결 방법:</p>
+          <p>• <b>안드로이드(Chrome):</b> 주소창 왼쪽 자물쇠/설정 아이콘 → 권한 → 마이크 <b>허용</b> 후 새로고침</p>
+          <p>• <b>아이폰(Safari):</b> 주소창 왼쪽 '가나다(AA)' 또는 설정 아이콘 → 웹사이트 설정 → 마이크 <b>허용</b></p>
+          <p>• <b>카톡/네이버 앱:</b> 기본 브라우저(Chrome/Safari)로 열어서 실행하세요.</p>
+        `;
+
+        if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+          title = '마이크를 찾을 수 없습니다';
+          desc = '현재 기기에서 사용 가능한 마이크 장치가 감지되지 않았습니다.';
+          steps = '<p>• 블루투스 이어폰 연결을 잠시 해제하거나 기기 마이크 상태를 확인해 주세요.</p>';
+        } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
+          title = '다른 앱이 마이크를 사용 중입니다';
+          desc = '녹음기, 통화, 음성인식 등 다른 앱이 마이크를 점유하고 있어 열 수 없습니다.';
+          steps = '<p>• 마이크를 사용하는 다른 앱을 완전히 종료한 뒤 다시 시도해 주세요.</p>';
+        }
+
+        els.tuningGuide.textContent = `${title} (안내 확인)`;
+        els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-rose-500/20 border border-rose-500/40 text-rose-300 truncate';
+        showMicHelpModal(title, desc, steps);
+      }
+    }
+
+    function stopMicrophone() {
+      state.isListening = false;
+      state.hasSignal = false;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+
+      // 오디오 노드 연결 해제로 모바일 메모리 누수 방지
+      try {
+        if (state.micSource) state.micSource.disconnect();
+        if (state.highpassNode) state.highpassNode.disconnect();
+        if (state.lowpassNode) state.lowpassNode.disconnect();
+      } catch (_) {}
+      state.micSource = null;
+      state.highpassNode = null;
+      state.lowpassNode = null;
+      state.analyser = null;
+
+      if (state.micStream) {
+        state.micStream.getTracks().forEach((track) => track.stop());
+        state.micStream = null;
+      }
+      releaseWakeLock();
+
+      els.inputLevelBar.style.width = '0%';
+      els.micBtn.className = 'btn-3d btn-3d-amber px-3 py-2 rounded-xl text-xs font-black text-slate-950 flex items-center gap-1.5';
+      els.micDot.className = 'w-2 h-2 rounded-full bg-slate-950';
+      els.micLabel.textContent = '마이크 켜기';
+
+      const currentObj = getCurrentStrings().find((s) => s.num === state.activeStringNum);
+      updateMeterUI(currentObj, 0, 0, false);
+      els.tuningGuide.textContent = '마이크가 꺼졌습니다 · 현을 누르면 기준음 재생';
+      els.tuningGuide.className = 'flex-1 text-center py-1 px-2 rounded-lg text-xs font-bold bg-slate-800/85 border border-slate-700/50 text-slate-300 truncate';
+
+      drawSeismograph();
+    }
+
+    /**
+     * =========================================================================
+     * 8. 하단 12현 입체 패드 렌더링 및 인터랙션
+     * =========================================================================
+     */
+    function renderStringsGrid() {
+      const strings = getCurrentStrings();
+      els.stringsGrid.innerHTML = '';
+
+      strings.forEach((s) => {
+        const isLocked = state.lockedStringNum === s.num;
+        const isActive = state.activeStringNum === s.num;
+        const isDone = state.tunedStrings.has(s.num);
+        const isKeyString = s.num === 6; // 기준음 6현 강조
+
+        // 1현(굵은 저음줄) -> 12현(가는 고음줄) 실제 명주실 굵기 시각 표현
+        const stringThickness = (2.6 - ((s.num - 1) / 11) * 1.6).toFixed(1);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.stringNum = s.num;
+
+        let classes = 'string-pad rounded-xl flex flex-col items-center justify-between px-1.5 py-1.5 text-slate-200 ';
+        if (isLocked) classes += 'is-locked ';
+        else if (isActive) classes += 'is-active ';
+        btn.className = classes;
+
+        btn.innerHTML = `
+          <!-- 가야금 명주실 장식선 (현 번호에 따라 굵기 변화) -->
+          <span class="pointer-events-none absolute left-2 right-2 top-1/2 -translate-y-1/2 rounded-full opacity-20 ${
+            isLocked ? 'bg-indigo-300' : isKeyString ? 'bg-amber-300' : 'bg-amber-200'
+          }" style="height: ${stringThickness}px;"></span>
+
+          <!-- 상단: 현 번호 + 영문 음이름 / 완료 체크 또는 주파수 -->
+          <div class="relative z-10 w-full flex items-center justify-between text-[10px] leading-none">
+            <span class="font-extrabold ${isKeyString ? 'text-amber-300' : 'text-slate-300'}">${s.num}현 <span class="font-mono font-medium text-slate-400">${s.note}</span></span>
+            <span class="font-mono text-[9.5px] ${isDone ? 'text-emerald-400 font-extrabold' : 'text-slate-500'}">
+              ${isDone ? '✓완료' : `${Math.round(s.freq)}Hz`}
+            </span>
+          </div>
+
+          <!-- 중앙: 국악 계명 + (피아노 실음) -->
+          <div class="relative z-10 w-full flex items-baseline justify-center gap-0.5 mt-1 whitespace-nowrap tracking-tight">
+            <span class="text-[14px] font-black text-white leading-none">${s.solfege}</span>
+            <span class="text-[10.5px] font-bold leading-none ${isLocked ? 'text-indigo-200' : 'text-amber-300'}">(피아노 ${s.pianoKo})</span>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => handleStringClick(s));
+        els.stringsGrid.appendChild(btn);
+      });
+    }
+
+    function handleStringClick(stringObj) {
+      playReferenceTone(stringObj.freq);
+
+      if (state.lockedStringNum === stringObj.num) {
+        // 같은 현 재터치 시 수동 고정 해제 -> 자동 인식 복귀
+        state.lockedStringNum = null;
+        els.lockBadge.classList.add('hidden');
+        els.autoModeBtn.classList.add('hidden');
+      } else {
+        state.lockedStringNum = stringObj.num;
+        state.activeStringNum = stringObj.num;
+        els.lockBadge.classList.remove('hidden');
+        els.autoModeBtn.classList.remove('hidden');
+      }
+
+      state.traceHistory = [];
+      state.freqHistory = [];
+      state.outlierCount = 0;
+      state.outlierFreqSum = 0;
+      state.candidateCount = 0;
+      state.tunedFrames = 0;
+      state.chimePlayedForCurrentHold = false;
+      updateMeterUI(stringObj, 0, 0, false);
+      renderStringsGrid();
+      drawSeismograph();
+    }
+
+    function highlightActiveStringCard(stringNum, isTuned) {
+      const buttons = els.stringsGrid.querySelectorAll('button');
+      buttons.forEach((btn) => {
+        const num = Number(btn.dataset.stringNum);
+        const isLocked = state.lockedStringNum === num;
+        btn.classList.remove('is-tuned-now', 'is-active');
+
+        if (num === stringNum) {
+          if (isTuned) {
+            btn.classList.add('is-tuned-now');
+          } else if (!isLocked) {
+            btn.classList.add('is-active');
+          }
+        }
+      });
+    }
+
+    function setTuningMode(modeKey) {
+      state.mode = modeKey;
+      state.tunedFrames = 0;
+      state.chimePlayedForCurrentHold = false;
+      state.tunedStrings.clear();
+      state.traceHistory = [];
+      state.freqHistory = [];
+      state.outlierCount = 0;
+      state.outlierFreqSum = 0;
+      state.candidateCount = 0;
+      els.resetTunedBtn.classList.add('hidden');
+      updateProgressBadge();
+
+      els.modeBtns.forEach((btn) => {
+        const isSelected = btn.dataset.mode === modeKey;
+        btn.className = isSelected
+          ? 'mode-btn btn-3d mode-tab-active py-1.5 rounded-xl text-[11px] font-bold'
+          : 'mode-btn btn-3d mode-tab-idle py-1.5 rounded-xl text-[11px] font-medium';
+      });
+
+      const currentObj = getCurrentStrings().find((s) => s.num === state.activeStringNum);
+      updateMeterUI(currentObj, 0, 0, false);
+      renderStringsGrid();
+      drawSeismograph();
+    }
+
+    /**
+     * =========================================================================
+     * 9. 이벤트 리스너 등록 및 초기화
+     * =========================================================================
+     */
+    els.micBtn.addEventListener('click', toggleMicrophone);
+
+    els.a4Btn.addEventListener('click', () => {
+      state.a4Index = (state.a4Index + 1) % A4_OPTIONS.length;
+      const currentA4 = A4_OPTIONS[state.a4Index];
+      els.a4Btn.textContent = `A4=${currentA4}`;
+      const currentObj = getCurrentStrings().find((s) => s.num === state.activeStringNum);
+      updateMeterUI(currentObj, 0, 0, false);
+      renderStringsGrid();
+    });
+
+    els.sensBtn.addEventListener('click', () => {
+      state.sensIndex = (state.sensIndex + 1) % SENSITIVITY_OPTIONS.length;
+      const currentSens = SENSITIVITY_OPTIONS[state.sensIndex];
+      els.sensBtn.textContent = `감도:${currentSens.label}`;
+    });
+
+    els.chimeToggleBtn.addEventListener('click', () => {
+      state.chimeEnabled = !state.chimeEnabled;
+      if (state.chimeEnabled) {
+        els.chimeToggleBtn.className = 'btn-3d btn-3d-dark px-2.5 py-2 rounded-xl text-xs font-bold text-emerald-400';
+        els.chimeToggleBtn.textContent = '🔔';
+      } else {
+        els.chimeToggleBtn.className = 'btn-3d btn-3d-dark px-2.5 py-2 rounded-xl text-xs font-bold text-slate-500 opacity-75';
+        els.chimeToggleBtn.textContent = '🔕';
+      }
+    });
+
+    els.modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setTuningMode(btn.dataset.mode));
+    });
+
+    els.autoModeBtn.addEventListener('click', () => {
+      state.lockedStringNum = null;
+      els.lockBadge.classList.add('hidden');
+      els.autoModeBtn.classList.add('hidden');
+      renderStringsGrid();
+    });
+
+    els.resetTunedBtn.addEventListener('click', () => {
+      state.tunedStrings.clear();
+      els.resetTunedBtn.classList.add('hidden');
+      updateProgressBadge();
+      renderStringsGrid();
+    });
+
+    els.micHelpCloseX.addEventListener('click', hideMicHelpModal);
+    els.micHelpCloseBtn.addEventListener('click', hideMicHelpModal);
+    els.micHelpModal.addEventListener('click', (e) => {
+      if (e.target === els.micHelpModal) hideMicHelpModal();
+    });
+
+    // 화면 크기 변경 및 모바일 회전 시 캔버스 선명도 유지
+    window.addEventListener('resize', resizeCanvas);
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => resizeCanvas());
+      ro.observe(els.canvasWrapper);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.isListening) {
+        requestWakeLock();
+        if (state.audioCtx && state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+      }
+    });
+
+    // 윈도우 로드 완료 후 초기화 실행
+    window.onload = function () {
+      updateProgressBadge();
+      renderStringsGrid();
+      const initialObj = getCurrentStrings().find((s) => s.num === state.activeStringNum);
+      updateMeterUI(initialObj, 0, 0, false);
+      resizeCanvas();
+    };
+  </script>
+</body>
+</html>
